@@ -164,43 +164,28 @@ func signInHandler(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	passVar, ok := os.LookupEnv("TODO_PASSWORD")
-	if !ok {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: "var TODO_PASSWORD not exist",
-		})
-		return
-	}
-	if passVar == "" {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: "empty var TODO_PASSWORD",
-		})
-		return
-	}
+	passVar := os.Getenv("TODO_PASSWORD")
+	if len(passVar) > 0 {
+		if data.Password == passVar {
+			jwtToken := jwt.New(jwt.SigningMethodHS256)
 
-	if data.Password == os.Getenv("TODO_PASSWORD") {
-		jwtToken := jwt.New(jwt.SigningMethodHS256)
+			signedToken, err := jwtToken.SignedString([]byte(SECRET))
+			if err != nil {
+				writeJson(res, struct {
+					Error string `json:"error"`
+				}{
+					Error: err.Error(),
+				})
+				return
+			}
 
-		signedToken, err := jwtToken.SignedString([]byte(SECRET))
-		if err != nil {
 			writeJson(res, struct {
-				Error string `json:"error"`
+				Token string `json:"token"`
 			}{
-				Error: err.Error(),
+				Token: signedToken,
 			})
 			return
 		}
-
-		writeJson(res, struct {
-			Token string `json:"token"`
-		}{
-			Token: signedToken,
-		})
-		return
 	}
 
 	writeJson(res, struct {
@@ -221,11 +206,7 @@ func writeJson(res http.ResponseWriter, data any) {
 
 func auth(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
-		pass, ok := os.LookupEnv("TODO_PASSWORD")
-		if !ok {
-			http.Error(res, "Authentification failed", http.StatusUnauthorized)
-			return
-		}
+		pass := os.Getenv("TODO_PASSWORD")
 		if len(pass) > 0 {
 			var token string
 			cookie, err := req.Cookie("token")
@@ -244,10 +225,8 @@ func auth(next http.HandlerFunc) http.HandlerFunc {
 				http.Error(res, "Authentification required", http.StatusUnauthorized)
 				return
 			}
-		} else {
-			http.Error(res, "Authentification failed", http.StatusUnauthorized)
-			return
 		}
+
 		next(res, req)
 	})
 }
