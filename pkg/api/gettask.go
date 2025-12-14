@@ -9,21 +9,13 @@ import (
 func getTaskHandler(res http.ResponseWriter, req *http.Request) {
 	id := req.URL.Query().Get("id")
 	if id == "" {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: "empty id",
-		})
+		writeJsonErr(res, "empty id", http.StatusInternalServerError)
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 

@@ -16,49 +16,30 @@ func updateTaskHandler(res http.ResponseWriter, req *http.Request) {
 	defer req.Body.Close()
 
 	if err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	if err = json.Unmarshal(buffer.Bytes(), task); err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	if task.Title == "" {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: ErrEmptyTitle.Error(),
-		})
+		writeJsonErr(res, ErrEmptyTitle.Error(),
+			http.StatusInternalServerError)
 		return
 	}
 
 	err = checkDate(task)
 	if err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	err = db.UpdateTask(task)
 	if err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 

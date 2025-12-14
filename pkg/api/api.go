@@ -68,59 +68,42 @@ func taskHandler(res http.ResponseWriter, req *http.Request) {
 
 	case http.MethodDelete:
 		deleteTaskHandler(res, req)
+
+	default:
+		http.Error(res, "Method Not Allowed", http.StatusMethodNotAllowed)
 	}
 }
 
 func taskDoneHandler(res http.ResponseWriter, req *http.Request) {
 	id := req.URL.Query().Get("id")
 	if id == "" {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: "empty id",
-		})
+		writeJsonErr(res, "empty id", http.StatusInternalServerError)
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	if task.Repeat != "" {
 		nextDate, err := NextDate(time.Now(), task.Date, task.Repeat)
 		if err != nil {
-			writeJson(res, struct {
-				Error string `json:"error"`
-			}{
-				Error: err.Error(),
-			})
+			writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 			return
 		}
 
 		task.Date = nextDate
 		err = db.UpdateTask(task)
 		if err != nil {
-			writeJson(res, struct {
-				Error string `json:"error"`
-			}{
-				Error: err.Error(),
-			})
+			writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 			return
 		}
 	} else {
 		err = db.DeleteTask(id)
 		if err != nil {
-			writeJson(res, struct {
-				Error string `json:"error"`
-			}{
-				Error: err.Error(),
-			})
+			writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 			return
 		}
 	}
@@ -130,11 +113,7 @@ func taskDoneHandler(res http.ResponseWriter, req *http.Request) {
 
 func signInHandler(res http.ResponseWriter, req *http.Request) {
 	if req.Method != http.MethodPost {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: "method not allowed",
-		})
+		writeJsonErr(res, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
@@ -144,11 +123,7 @@ func signInHandler(res http.ResponseWriter, req *http.Request) {
 	defer req.Body.Close()
 
 	if err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -156,43 +131,33 @@ func signInHandler(res http.ResponseWriter, req *http.Request) {
 		Password string `json:"password"`
 	}{}
 	if err = json.Unmarshal(buffer.Bytes(), &data); err != nil {
-		writeJson(res, struct {
-			Error string `json:"error"`
-		}{
-			Error: err.Error(),
-		})
+		writeJsonErr(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	passVar := os.Getenv("TODO_PASSWORD")
-	if len(passVar) > 0 {
-		if data.Password == passVar {
-			jwtToken := jwt.New(jwt.SigningMethodHS256)
-
-			signedToken, err := jwtToken.SignedString([]byte(SECRET))
-			if err != nil {
-				writeJson(res, struct {
-					Error string `json:"error"`
-				}{
-					Error: err.Error(),
-				})
-				return
-			}
-
-			writeJson(res, struct {
-				Token string `json:"token"`
-			}{
-				Token: signedToken,
-			})
-			return
-		}
+	if len(passVar) == 0 {
+		return
 	}
 
-	writeJson(res, struct {
-		Error string `json:"error"`
-	}{
-		Error: "invalid password",
-	})
+	if data.Password == passVar {
+		jwtToken := jwt.New(jwt.SigningMethodHS256)
+
+		signedToken, err := jwtToken.SignedString([]byte(SECRET))
+		if err != nil {
+			writeJsonErr(res, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		writeJson(res, struct {
+			Token string `json:"token"`
+		}{
+			Token: signedToken,
+		})
+		return
+	}
+
+	writeJsonErr(res, "invalid password", http.StatusUnauthorized)
 }
 
 func writeJson(res http.ResponseWriter, data any) {
@@ -202,6 +167,15 @@ func writeJson(res http.ResponseWriter, data any) {
 	}
 	res.Header().Set("Content-Type", "application/json; charset=UTF-8")
 	res.Write(responseData)
+}
+
+func writeJsonErr(res http.ResponseWriter, errMsg string, code int) {
+	res.WriteHeader(code)
+	writeJson(res, struct {
+		Error string `json:"error"`
+	}{
+		Error: errMsg,
+	})
 }
 
 func auth(next http.HandlerFunc) http.HandlerFunc {

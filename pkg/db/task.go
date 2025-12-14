@@ -162,6 +162,10 @@ func Tasks(limit int, search string) ([]*Task, error) {
 		}
 		i++
 	}
+	err = rows.Err()
+	if err != nil {
+		return []*Task{}, err
+	}
 
 	return tasks, nil
 }
