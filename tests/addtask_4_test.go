@@ -144,7 +144,8 @@ func TestAddTask(t *testing.T) {
 			assert.Equal(t, v.comment, task.Comment)
 			assert.Equal(t, v.repeat, task.Repeat)
 			if task.Date < now.Format(`20060102`) {
-				t.Errorf("Дата не может быть меньше сегодняшней %v", v)
+				t.Log("task:", task, "now:", now.Format(`20060102`))
+				t.Errorf("Дата не может быть меньше сегодняшней %v - %s", v, now.Format(`20060102`))
 				continue
 			}
 			if today && task.Date != now.Format(`20060102`) {
